@@ -1,0 +1,18 @@
+[Unit]
+Description=Hermes Web Admin Panel
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/hermes-web-admin
+Environment=PYTHONPATH=/root/.hermes/hermes-agent/venv/lib/python3.13/site-packages
+Environment="MINIMAX_CN_API_KEY=sk-cp-6leoF9aXbLanPcGVM4Hd6qThdsUlv-xTMLVljwvVvQB9xhQOAWXxtbhUjM3zAJRLthTmTcXJAG82R6ES7JOqD-iJyEQPOkf_g2fExuLS_pfZExvhX93jdbg"
+Environment="OPENROUTER_API_KEY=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"
+Environment="ANTHROPIC_API_KEY="
+ExecStart=/opt/hermes-web-admin/venv/bin/python -m uvicorn main:app --host 0.0.0.0 --port 14580
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

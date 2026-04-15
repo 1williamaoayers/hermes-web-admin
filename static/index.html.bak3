@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hermes Web Admin</title>
+<style>
+  :root {
+    --bg: #1a1a2e;
+    --card: #16213e;
+    --card-hover: #1f2b4a;
+    --accent: #00d4ff;
+    --accent2: #7b2cbf;
+    --success: #2ed573;
+    --danger: #ff4757;
+    --warning: #ffa502;
+    --text: #e0e0e0;
+    --text-dim: #888;
+    --border: #2a3a5a;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', Arial, sans-serif; min-height: 100vh; }
+  .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+
+  .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+  .header h1 { color: var(--accent); font-size: 28px; }
+  .header .version { color: var(--text-dim); font-size: 14px; }
+
+  .card { background: var(--card); border-radius: 12px; padding: 20px; margin-bottom: 20px; border: 1px solid var(--border); }
+  .card-title { font-size: 18px; font-weight: 600; margin-bottom: 16px; color: var(--accent); }
+
+  .action-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+  .btn { padding: 10px 18px; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; transition: all 0.2s; }
+  .btn-primary { background: var(--accent); color: #000; }
+  .btn-primary:hover { background: #00b8e6; }
+  .btn-add { background: var(--success); color: #000; }
+  .btn-add:hover { background: #25b864; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-danger:hover { background: #e63e52; }
+  .btn-warning { background: var(--warning); color: #000; }
+  .btn-warning:hover { background: #e69500; }
+  .btn-purple { background: var(--accent2); color: #fff; }
+  .btn-purple:hover { background: #6a24a0; }
+  .btn-cyan { background: #00bcd4; color: #000; }
+  .btn-cyan:hover { background: #0097a7; }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-outline:hover { background: var(--card-hover); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+
+  .provider-item { background: var(--bg); border-radius: 10px; padding: 16px; margin-bottom: 12px; border: 1px solid var(--border); }
+  .provider-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; cursor: pointer; }
+  .provider-name { font-size: 16px; font-weight: 600; color: var(--accent); }
+  .provider-id { font-size: 12px; color: var(--text-dim); margin-left: 8px; }
+  .provider-actions { display: flex; gap: 6px; }
+  .model-list { padding-left: 16px; border-left: 2px solid var(--border); margin-top: 8px; }
+  .model-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .model-item:last-child { border-bottom: none; }
+  .model-name { font-size: 14px; }
+  .model-actions { display: flex; gap: 6px; }
+  .default-badge { background: var(--success); color: #000; font-size: 11px; padding: 2px 8px; border-radius: 10px; margin-left: 8px; }
+
+  .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; align-items: center; justify-content: center; }
+  .modal-overlay.active { display: flex; }
+  .modal { background: var(--card); border-radius: 12px; padding: 28px; width: 480px; max-width: 95vw; border: 1px solid var(--border); }
+  .modal h2 { color: var(--accent); margin-bottom: 20px; font-size: 20px; }
+  .form-group { margin-bottom: 16px; }
+  .form-group label { display: block; font-size: 13px; color: var(--text-dim); margin-bottom: 6px; }
+  .form-group input, .form-group textarea { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; color: var(--text); font-size: 14px; }
+  .form-group input:focus, .form-group textarea:focus { outline: none; border-color: var(--accent); }
+  .form-group textarea { min-height: 80px; resize: vertical; }
+  .form-row { display: flex; gap: 12px; }
+  .form-row .form-group { flex: 1; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; }
+
+  .toast { position: fixed; bottom: 30px; right: 30px; background: var(--success); color: #000; padding: 12px 24px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity 0.3s; z-index: 2000; }
+  .toast.show { opacity: 1; }
+  .toast.error { background: var(--danger); color: #fff; }
+  .toast.warning { background: var(--warning); color: #000; }
+
+  .loading { display: none; text-align: center; padding: 40px; color: var(--text-dim); }
+  .loading.active { display: block; }
+  .spinner { display: inline-block; width: 24px; height: 24px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: middle; margin-right: 8px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .health-result { background: var(--bg); border-radius: 8px; padding: 12px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+  .health-result .model-info { font-size: 13px; }
+  .health-result .status { font-size: 12px; padding: 4px 10px; border-radius: 6px; }
+  .health-result .status.ok { background: var(--success); color: #000; }
+  .health-result .status.fail { background: var(--danger); color: #fff; }
+
+  .empty-state { text-align: center; padding: 40px; color: var(--text-dim); }
+  .empty-state p { margin-bottom: 16px; }
+
+  .model-default-section { margin-bottom: 16px; }
+  .model-default-section .current { font-size: 14px; color: var(--accent); margin-bottom: 12px; }
+  .model-default-section select { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px; color: var(--text); font-size: 14px; width: 100%; }
+
+  #healthModal .modal { width: 640px; }
+  .health-summary { display: flex; gap: 16px; margin-bottom: 20px; }
+  .health-summary .stat { background: var(--bg); padding: 12px 20px; border-radius: 8px; text-align: center; flex: 1; }
+  .health-summary .stat .num { font-size: 28px; font-weight: 700; }
+  .health-summary .stat .label { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+  .health-summary .stat .num.ok { color: var(--success); }
+  .health-summary .stat .num.fail { color: var(--danger); }
+
+  .provider-models-count { font-size: 12px; color: var(--text-dim); margin-left: 8px; }
+
+  #testConnectionModal .result { margin-top: 16px; padding: 12px; background: var(--bg); border-radius: 8px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>Hermes Web Admin</h1>
+    <span class="version">Provider & LLM Management</span>
+  </div>
+
+  <div class="action-bar">
+    <button class="btn btn-add" onclick="openAddProviderModal()">+ 添加 Provider</button>
+    <button class="btn btn-purple" onclick="openSetModelModal()">设置默认模型</button>
+    <button class="btn btn-warning" onclick="doRestart()">重启服务</button>
+    <button class="btn btn-cyan" onclick="doRefreshList()">刷新列表</button>
+    <button class="btn btn-outline" onclick="openBackupModal()">备份配置</button>
+    <button class="btn btn-outline" onclick="openTestConnectionModal()">测试连接</button>
+    <button class="btn btn-primary" onclick="doHealthAll()">测试所有模型</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">当前默认模型</div>
+    <div class="model-default-section">
+      <div class="current" id="currentModel">加载中...</div>
+      <button class="btn btn-sm btn-outline" onclick="openSetModelModal()">修改</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Provider 列表</div>
+    <div id="loading" class="loading"><span class="spinner"></span>加载中...</div>
+    <div id="providerList"></div>
+  </div>
+</div>
+
+<!-- Modals -->
+<div class="modal-overlay" id="addProviderModal">
+  <div class="modal">
+    <h2>添加 Provider</h2>
+    <form id="addProviderForm" onsubmit="submitAddProvider(); return false;">
+      <div class="form-group">
+        <label>Provider ID (英文唯一标识)</label>
+        <input type="text" id="ap_id" placeholder="e.g. free-openrouter" required>
+      </div>
+      <div class="form-group">
+        <label>显示名称</label>
+        <input type="text" id="ap_name" placeholder="e.g. OpenRouter Free Models">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>API Base URL</label>
+          <input type="text" id="ap_api" placeholder="https://openrouter.ai/api/v1">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>API Key Env 变量名</label>
+        <input type="text" id="ap_api_key_env" placeholder="OPENROUTER_API_KEY">
+      </div>
+      <div class="form-group">
+        <label>默认模型 (可选)</label>
+        <input type="text" id="ap_default_model" placeholder="openrouter/elephant-alpha">
+      </div>
+      <div class="form-group">
+        <label>Models (JSON 数组格式, 可选)</label>
+        <textarea id="ap_models" placeholder='["model/id-1", "model/id-2"]'></textarea>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" onclick="closeModal('addProviderModal')">取消</button>
+        <button type="submit" class="btn btn-add">添加</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="editProviderModal">
+  <div class="modal">
+    <h2>编辑 Provider</h2>
+    <form id="editProviderForm" onsubmit="submitEditProvider(); return false;">
+      <input type="hidden" id="ep_id">
+      <div class="form-group">
+        <label>显示名称</label>
+        <input type="text" id="ep_name">
+      </div>
+      <div class="form-group">
+        <label>API Base URL</label>
+        <input type="text" id="ep_api">
+      </div>
+      <div class="form-group">
+        <label>API Key Env 变量名</label>
+        <input type="text" id="ep_api_key_env">
+      </div>
+      <div class="form-group">
+        <label>默认模型</label>
+        <input type="text" id="ep_default_model">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" onclick="closeModal('editProviderModal')">取消</button>
+        <button type="submit" class="btn btn-primary">保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="addModelModal">
+  <div class="modal">
+    <h2>添加 Model</h2>
+    <form id="addModelForm" onsubmit="submitAddModel(); return false;">
+      <input type="hidden" id="am_provider_id">
+      <div class="form-group">
+        <label>Model ID</label>
+        <input type="text" id="am_model_id" placeholder="e.g. openrouter/elephant-alpha" required>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" onclick="closeModal('addModelModal')">取消</button>
+        <button type="submit" class="btn btn-add">添加</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="setModelModal">
+  <div class="modal">
+    <h2>设置默认模型</h2>
+    <form id="setModelForm" onsubmit="submitSetModel(); return false;">
+      <div class="form-group">
+        <label>Provider</label>
+        <select id="sm_provider" onchange="updateSmModels()">
+          <option value="">-- 选择 Provider --</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Model</label>
+        <select id="sm_model">
+          <option value="">-- 选择 Model --</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" onclick="closeModal('setModelModal')">取消</button>
+        <button type="submit" class="btn btn-primary">保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="healthModal">
+  <div class="modal">
+    <h2>模型可用性测试</h2>
+    <div class="health-summary" id="healthSummary"></div>
+    <div id="healthResults" style="max-height:400px;overflow-y:auto;"></div>
+    <div class="modal-actions" style="margin-top:16px;">
+      <button class="btn btn-outline" onclick="closeModal('healthModal')">关闭</button    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="testConnectionModal">
+  <div class="modal">
+    <h2>测试 API 连接</h2>
+    <form id="testConnectionForm" onsubmit="submitTestConnection(); return false;">
+      <div class="form-group">
+        <label>Base URL</label>
+        <input type="text" id="tc_base_url" placeholder="https://api.example.com/v1" required>
+      </div>
+      <div class="form-group">
+        <label>API Key</label>
+        <input type="text" id="tc_api_key" placeholder="sk-..." required>
+      </div>
+      <div class="form-group">
+        <label>Model (可选)</label>
+        <input type="text" id="tc_model" placeholder="gpt-4o-mini">
+      </div>
+      <div id="tcResult" class="result" style="display:none;"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" onclick="closeModal('testConnectionModal')">取消</button>
+        <button type="submit" class="btn btn-primary">测试</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="backupModal">
+  <div class="modal">
+    <h2>备份配置</h2>
+    <p style="color:var(--text-dim);margin-bottom:16px;">确认创建配置备份？备份将保存到 <code>~/.hermes/backups/</code></p>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('backupModal')">取消</button>
+      <button class="btn btn-primary" onclick="doBackup()">确认备份</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let config = { providers: {}, model: {} };
+let currentProviders = {};
+
+function toast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show ' + type;
+  setTimeout(() => t.className = 'toast', 3000);
+}
+
+function openModal(id) { document.getElementById(id).classList.add('active'); }
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+async function api(url, method='GET', body=null) {
+  const opts = { method, headers: {'Content-Type':'application/json'} };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(url, opts);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({detail: res.statusText}));
+    throw new Error(err.detail || err.error || 'Request failed');
+  }
+  return res.json();
+}
+
+async function loadConfig() {
+  document.getElementById('loading').classList.add('active');
+  document.getElementById('providerList').innerHTML = '';
+  try {
+    const data = await api('/api/config');
+    config = data.data;
+    render();
+  } catch(e) {
+    toast('加载配置失败: ' + e.message, 'error');
+  } finally {
+    document.getElementById('loading').classList.remove('active');
+  }
+}
+
+function render() {
+  // current model
+  const m = config.model || {};
+  document.getElementById('currentModel').innerHTML =
+    (m.provider ? m.provider + ' / ' : '') + (m.default || '未设置');
+
+  // providers
+  const container = document.getElementById('providerList');
+  const providers = config.providers || {};
+  currentProviders = providers;
+  const pids = Object.keys(providers).sort();
+
+  if (pids.length === 0) {
+    container.innerHTML = '<div class="empty-state"><p>暂无 Provider</p><button class="btn btn-add" onclick="openAddProviderModal()">+ 添加第一个 Provider</button></div>';
+    return;
+  }
+
+  container.innerHTML = pids.map(pid => {
+    const p = providers[pid];
+    const models = p.models || [];
+    const isDefault = m.provider === pid;
+    return `
+    <div class="provider-item">
+      <div class="provider-header">
+        <div>
+          <span class="provider-name">${p.name || pid}</span>
+          <span class="provider-id">(${pid})</span>
+          ${isDefault ? '<span class="default-badge">默认</span>' : ''}
+          <span class="provider-models-count">[${models.length} models]</span>
+        </div>
+        <div class="provider-actions">
+          <button class="btn btn-sm btn-outline" onclick="openEditProviderModal('${pid}')">编辑</button>
+          <button class="btn btn-sm btn-add" onclick="openAddModelModal('${pid}')">+ Model</button>
+          <button class="btn btn-sm btn-outline" onclick="doHealthOne('${pid}')">测试</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteProvider('${pid}')">删除</button>
+        </div>
+      </div>
+      <div class="model-list">
+        ${models.length === 0 ? '<div style="color:var(--text-dim);font-size:13px;padding:8px 0;">暂无模型</div>' :
+          models.map(mid => `
+          <div class="model-item">
+            <span class="model-name">${mid}</span>
+            <div class="model-actions">
+              <button class="btn btn-sm btn-outline" onclick="doHealthOneModel('${pid}','${mid}')">测试</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteModel('${pid}','${mid}')">删除</button>
+            </div>
+          </div>`).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// Provider actions
+function openAddProviderModal() { openModal('addProviderModal'); }
+async function submitAddProvider() {
+  const id = document.getElementById('ap_id').value.trim();
+  const data = {
+    name: document.getElementById('ap_name').value.trim() || id,
+    api: document.getElementById('ap_api').value.trim(),
+    api_key_env: document.getElementById('ap_api_key_env').value.trim(),
+    default_model: document.getElementById('ap_default_model').value.trim(),
+  };
+  const modelsRaw = document.getElementById('ap_models').value.trim();
+  if (modelsRaw) {
+    try { data.models = JSON.parse(modelsRaw); } catch { toast('models 必须是 JSON 数组', 'error'); return; }
+  }
+  try {
+    await api('/api/providers/' + encodeURIComponent(id), 'POST', data);
+    toast('Provider 添加成功');
+    closeModal('addProviderModal');
+    document.getElementById('addProviderForm').reset();
+    await loadConfig();
+  } catch(e) { toast('添加失败: ' + e.message, 'error'); }
+}
+
+function openEditProviderModal(pid) {
+  const p = config.providers[pid] || {};
+  document.getElementById('ep_id').value = pid;
+  document.getElementById('ep_name').value = p.name || '';
+  document.getElementById('ep_api').value = p.api || p.base_url || '';
+  document.getElementById('ep_api_key_env').value = p.api_key_env || '';
+  document.getElementById('ep_default_model').value = p.default_model || '';
+  openModal('editProviderModal');
+}
+async function submitEditProvider() {
+  const pid = document.getElementById('ep_id').value;
+  const data = {
+    name: document.getElementById('ep_name').value.trim(),
+    api: document.getElementById('ep_api').value.trim(),
+    api_key_env: document.getElementById('ep_api_key_env').value.trim(),
+    default_model: document.getElementById('ep_default_model').value.trim(),
+  };
+  try {
+    await api('/api/providers/' + encodeURIComponent(pid), 'PUT', data);
+    toast('Provider 更新成功');
+    closeModal('editProviderModal');
+    await loadConfig();
+  } catch(e) { toast('更新失败: ' + e.message, 'error'); }
+}
+
+async function deleteProvider(pid) {
+  if (!confirm(`确认删除 Provider "${pid}"？`)) return;
+  try {
+    await api('/api/providers/' + encodeURIComponent(pid), 'DELETE');
+    toast('Provider 已删除');
+    await loadConfig();
+  } catch(e) { toast('删除失败: ' + e.message, 'error'); }
+}
+
+// Model actions
+function openAddModelModal(pid) {
+  document.getElementById('am_provider_id').value = pid;
+  document.getElementById('am_model_id').value = '';
+  openModal('addModelModal');
+}
+async function submitAddModel() {
+  const pid = document.getElementById('am_provider_id').value;
+  const model_id = document.getElementById('am_model_id').value.trim();
+  if (!model_id) { toast('请输入 Model ID', 'error'); return; }
+  try {
+    await api('/api/providers/' + encodeURIComponent(pid) + '/models', 'POST', {model_id});
+    toast('Model 添加成功');
+    closeModal('addModelModal');
+    await loadConfig();
+  } catch(e) { toast('添加失败: ' + e.message, 'error'); }
+}
+
+async function deleteModel(pid, mid) {
+  if (!confirm(`确认删除 Model "${mid}"？`)) return;
+  try {
+    await api('/api/providers/' + encodeURIComponent(pid) + '/models/' + encodeURIComponent(mid), 'DELETE');
+    toast('Model 已删除');
+    await loadConfig();
+  } catch(e) { toast('删除失败: ' + e.message, 'error'); }
+}
+
+// Set default model
+function openSetModelModal() {
+  const pids = Object.keys(config.providers || {});
+  const sel = document.getElementById('sm_provider');
+  sel.innerHTML = '<option value="">-- 选择 Provider --</option>' +
+    pids.map(pid => `<option value="${pid}">${config.providers[pid].name || pid}</option>`).join('');
+  document.getElementById('sm_model').innerHTML = '<option value="">-- 选择 Model --</option>';
+  openModal('setModelModal');
+}
+function updateSmModels() {
+  const pid = document.getElementById('sm_provider').value;
+  const sel = document.getElementById('sm_model');
+  if (!pid || !config.providers[pid]) { sel.innerHTML = '<option value="">-- 选择 Model --</option>'; return; }
+  const models = config.providers[pid].models || [];
+  sel.innerHTML = '<option value="">-- 选择 Model --</option>' +
+    models.map(m => `<option value="${m}">${m}</option>`).join('');
+}
+async function submitSetModel() {
+  const provider = document.getElementById('sm_provider').value;
+  const model = document.getElementById('sm_model').value;
+  if (!provider || !model) { toast('请选择 Provider 和 Model', 'error'); return; }
+  try {
+    await api('/api/model', 'POST', {provider, default: model});
+    toast('默认模型已设置');
+    closeModal('setModelModal');
+    await loadConfig();
+  } catch(e) { toast('设置失败: ' + e.message, 'error'); }
+}
+
+// Action: restart
+async function doRestart() {
+  if (!confirm('确认重启 Hermes Gateway？')) return;
+  toast('正在重启...', 'warning');
+  try {
+    await api('/api/restart', 'POST');
+    toast('Gateway 重启成功');
+  } catch(e) { toast('重启失败: ' + e.message, 'error'); }
+}
+
+// Action: refresh
+async function doRefreshList() {
+  toast('刷新中...', 'warning');
+  await loadConfig();
+  toast('已刷新');
+}
+
+// Action: backup
+function openBackupModal() { openModal('backupModal'); }
+async function doBackup() {
+  try {
+    const r = await api('/api/backup', 'POST');
+    toast('备份已创建: ' + r.backup);
+    closeModal('backupModal');
+  } catch(e) { toast('备份失败: ' + e.message, 'error'); }
+}
+
+// Action: test all models
+async function doHealthAll() {
+  openModal('healthModal');
+  document.getElementById('healthResults').innerHTML = '<div class="loading"><span class="spinner"></span>测试中...</div>';
+  document.getElementById('healthSummary').innerHTML = '';
+  try {
+    const r = await api('/api/health');
+    const s = r.summary || {};
+    document.getElementById('healthSummary').innerHTML = `
+      <div class="stat"><div class="num">${s.total || 0}</div><div class="label">Total</div></div>
+      <div class="stat"><div class="num ok">${s.available || 0}</div><div class="label">Available</div></div>
+      <div class="stat"><div class="num fail">${s.unavailable || 0}</div><div class="label">Unavailable</div></div>`;
+    document.getElementById('healthResults').innerHTML = r.results.map(item => {
+      const ok = item.success && item.reachable;
+      return `<div class="health-result">
+        <div class="model-info"><b>${item.provider}</b> / ${item.model}
+          ${item.error ? `<br><small style="color:var(--danger)">${item.error}</small>` : ''}
+        </div>
+        <span class="status ${ok ? 'ok' : 'fail'}">${ok ? 'OK' : 'FAIL'}</span>
+      </div>`;
+    }).join('');
+  } catch(e) {
+    document.getElementById('healthResults').innerHTML = `<div style="color:var(--danger)">测试失败: ${e.message}</div>`;
+  }
+}
+
+async function doHealthOne(pid) {
+  const models = (config.providers[pid] || {}).models || [];
+  if (models.length === 0) { toast('该 Provider 无模型', 'warning'); return; }
+  openModal('healthModal');
+  document.getElementById('healthSummary').innerHTML = '';
+  document.getElementById('healthResults').innerHTML = '<div class="loading"><span class="spinner"></span>测试中...</div>';
+  try {
+    const results = [];
+    for (const mid of models) {
+      const r = await api('/api/health/' + encodeURIComponent(pid) + '/' + encodeURIComponent(mid));
+      results.push(...(r.results || []));
+    }
+    document.getElementById('healthResults').innerHTML = results.map(item => {
+      const ok = item.success && item.reachable;
+      return `<div class="health-result">
+        <div class="model-info"><b>${item.model}</b>
+          ${item.error ? `<br><small style="color:var(--danger)">${item.error}</small>` : ''}
+        </div>
+        <span class="status ${ok ? 'ok' : 'fail'}">${ok ? 'OK' : 'FAIL'}</span>
+      </div>`;
+    }).join('');
+  } catch(e) {
+    document.getElementById('healthResults').innerHTML = `<div style="color:var(--danger)">测试失败: ${e.message}</div>`;
+  }
+}
+
+async function doHealthOneModel(pid, mid) {
+  openModal('healthModal');
+  document.getElementById('healthSummary').innerHTML = '';
+  document.getElementById('healthResults').innerHTML = '<div class="loading"><span class="spinner"></span>测试中...</div>';
+  try {
+    const r = await api('/api/health/' + encodeURIComponent(pid) + '/' + encodeURIComponent(mid));
+    const item = (r.results || [])[0] || {};
+    const ok = item.success && item.reachable;
+    document.getElementById('healthResults').innerHTML = `
+      <div class="health-result">
+        <div class="model-info"><b>${item.provider}</b> / ${item.model}
+          ${item.error ? `<br><small style="color:var(--danger)">${item.error}</small>` : ''}
+        </div>
+        <span class="status ${ok ? 'ok' : 'fail'}">${ok ? 'OK' : 'FAIL'}</span>
+      </div>`;
+  } catch(e) {
+    document.getElementById('healthResults').innerHTML = `<div style="color:var(--danger)">测试失败: ${e.message}</div>`;
+  }
+}
+
+// Test connection
+function openTestConnectionModal() { openModal('testConnectionModal'); document.getElementById('tcResult').style.display='none'; }
+async function submitTestConnection() {
+  const base_url = document.getElementById('tc_base_url').value.trim();
+  const api_key = document.getElementById('tc_api_key').value.trim();
+  const model = document.getElementById('tc_model').value.trim();
+  if (!base_url || !api_key) { toast('请填写 base_url 和 api_key', 'error'); return; }
+  const resultDiv = document.getElementById('tcResult');
+  resultDiv.style.display = 'block';
+  resultDiv.innerHTML = '<span class="spinner"></span>测试中...';
+  try {
+    const r = await api('/api/test-connection', 'POST', {base_url, api_key, model});
+    if (r.success && r.reachable && r.authValid) {
+      resultDiv.innerHTML = `<span style="color:var(--success)">✓ 连接成功</span>`;
+    } else if (r.success && r.reachable) {
+      resultDiv.innerHTML = `<span style="color:var(--warning)">⚠ 服务可达但认证失败: ${r.error || 'Invalid API key'}</span>`;
+    } else {
+      resultDiv.innerHTML = `<span style="color:var(--danger)">✗ 连接失败: ${r.error || 'Unknown error'}</span>`;
+    }
+  } catch(e) {
+    resultDiv.innerHTML = `<span style="color:var(--danger)">✗ 请求失败: ${e.message}</span>`;
+  }
+}
+
+// Init
+loadConfig();
+</script>
+</body>
+</html>
